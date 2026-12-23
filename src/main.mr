@@ -1,0 +1,148 @@
+fn run_sh(cmd: str) -> str {
+    let res = proc.run("sh", ["-c", cmd])
+    return str.trim(res.stdout)
+}
+
+fn show_help() {
+    print("mrglances - Fast native system monitor written 100% in Mora")
+    print("")
+    print("Usage: mrglances [OPTIONS]")
+    print("")
+    print("Options:")
+    print("  --cpu        Show only CPU & load info")
+    print("  --mem        Show only memory summary")
+    print("  --disk       Show only disk usage")
+    print("  --procs      Show only top processes")
+    print("  --top <N>    Number of top processes to show (default: 5)")
+    print("  --json       Print compact JSON summary")
+    print("  -v, --version Show version")
+    print("  -h, --help   Show this help message")
+}
+
+fn get_host() -> str {
+    return run_sh("hostname -s")
+}
+
+fn get_os() -> str {
+    return run_sh("uname -sm")
+}
+
+fn get_uptime() -> str {
+    return run_sh("uptime | sed 's/.*up *//' | sed 's/, *[0-9]* user.*//'")
+}
+
+fn get_load() -> str {
+    return run_sh("sysctl -n vm.loadavg | tr -d '{}'")
+}
+
+fn get_cpu_cores() -> str {
+    return run_sh("sysctl -n hw.ncpu")
+}
+
+fn get_cpu_brand() -> str {
+    return run_sh("sysctl -n machdep.cpu.brand_string")
+}
+
+fn get_mem_info() -> str {
+    return run_sh("top -l 1 -n 0 | grep PhysMem | sed 's/PhysMem: //'")
+}
+
+fn get_disk_info() -> str {
+    return run_sh("df -h / | awk 'NR==2 {print $3 \" / \" $2 \" (\" $5 \" used, \" $4 \" free)\"}'")
+}
+
+fn get_top_procs(n: str) -> str {
+    return run_sh("ps -Ao pid,pcpu,pmem,comm -r | head -n " + n)
+}
+
+fn print_section(title: str, body: str) {
+    print("[" + title + "]")
+    print("  " + body)
+}
+
+fn main() {
+    let args = os.args()
+    var only_cpu = false
+    var only_mem = false
+    var only_disk = false
+    var only_procs = false
+    var json_mode = false
+    var top_n = "5"
+    var i = 0
+    while i < len(args) {
+        let a = args[i]
+        if a == "-h" || a == "--help" {
+            show_help()
+            return
+        } else if a == "-v" || a == "--version" {
+            print("mrglances 0.1.0 (Mora native)")
+            return
+        } else if a == "--cpu" {
+            only_cpu = true
+        } else if a == "--mem" {
+            only_mem = true
+        } else if a == "--disk" {
+            only_disk = true
+        } else if a == "--procs" {
+            only_procs = true
+        } else if a == "--json" {
+            json_mode = true
+        } else if a == "--top" && i + 1 < len(args) {
+            i = i + 1
+            top_n = args[i]
+        }
+        i = i + 1
+    }
+
+    let any_filter = only_cpu || only_mem || only_disk || only_procs
+
+    if json_mode {
+        let host = get_host()
+        let os_info = get_os()
+        let cores = get_cpu_cores()
+        let load = str.trim(get_load())
+        let mem = get_mem_info()
+        let disk = get_disk_info()
+        print("{\"host\":\"" + host + "\",\"os\":\"" + os_info + "\",\"cores\":" + cores + ",\"load\":\"" + load + "\",\"mem\":\"" + mem + "\",\"disk\":\"" + disk + "\"}")
+        return
+    }
+
+    if !any_filter {
+        let host = get_host()
+        let os_info = get_os()
+        let up = get_uptime()
+        print("=== mrglances | " + host + " (" + os_info + ") | up " + up + " ===")
+    }
+
+    if !any_filter || only_cpu {
+        let brand = get_cpu_brand()
+        let cores = get_cpu_cores()
+        let load = str.trim(get_load())
+        print_section("CPU", brand + " (" + cores + " cores) | load avg: " + load)
+    }
+
+    if !any_filter || only_mem {
+        print_section("MEM", get_mem_info())
+    }
+
+    if !any_filter || only_disk {
+        print_section("DISK /", get_disk_info())
+    }
+
+    if !any_filter || only_procs {
+        print("[TOP PROCESSES]")
+        var ps_limit = "6"
+        if top_n == "3" {
+            ps_limit = "4"
+        } else if top_n == "10" {
+            ps_limit = "11"
+        } else if top_n == "15" {
+            ps_limit = "16"
+        }
+        let procs = get_top_procs(ps_limit)
+        let lines = str.split(procs, "\n")
+        for line in lines {
+            print("  " + line)
+        }
+    }
+}

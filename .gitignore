@@ -1,0 +1,7 @@
+# Binaries
+/mrglances
+*.o
+*.dSYM/
+
+# OS
+.DS_Store
