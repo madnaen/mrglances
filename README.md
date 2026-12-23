@@ -6,7 +6,16 @@ A fast, lightweight native system monitor inspired by **`glances`**, written **1
 - **Startup (`--version`)**: **2.54 ms** (average of 20 runs on Apple Silicon macOS)
 - **License**: MIT
 
-![mrglances startup and binary profile](docs/benchmark.svg)
+## Benchmark vs `glances` (Python)
+
+Measured on macOS Apple Silicon (`--version` startup latency):
+
+![mrglances vs glances benchmark](docs/benchmark.svg)
+
+| Tool | Startup (`--version`) | Size | Comparison |
+| :--- | :---: | :---: | :--- |
+| **`mrglances`** *(100% Mora)* | **3.03 ms** | **89 KB** (zero runtime) | **~175x faster** |
+| **`glances 5.0.0`** *(Python)* | **530.38 ms** | **14.9 MB** (+ Python 80.3 MB) | baseline |
 
 ## Features
 
